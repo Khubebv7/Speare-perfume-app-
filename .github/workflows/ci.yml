@@ -41,6 +41,8 @@ jobs:
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
       - name: RLS negative tests
         run: psql -qtA -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql
+      - name: Dev seed applies and is re-runnable
+        run: psql -qtA -v ON_ERROR_STOP=1 -f supabase/seed.sql -f supabase/seed.sql
 
   secrets:
     runs-on: ubuntu-latest

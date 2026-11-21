@@ -4,7 +4,7 @@ Fragrance catalogue, collection, discovery, retail and collector community.
 Flutter (Android + iOS) on Supabase. The product brief is the
 *SPEARE Master Product & Security Blueprint*; read it before changing architecture.
 
-## Status: M01 Foundation
+## Status: M01 Foundation done, M02 in progress
 
 | Area | State |
 |---|---|
@@ -12,8 +12,12 @@ Flutter (Android + iOS) on Supabase. The product brief is the
 | Discover: catalogue search by name (published fragrances only) | Done, untested against a live project |
 | Supabase schema `supabase/migrations/0001_initial_schema.sql` | Applies on Postgres 16 |
 | RLS on every table, default deny, no anon access | Done |
-| RLS negative tests `supabase/tests/rls_test.sql` (29 checks) | Pass on Postgres 16 with a Supabase auth stub |
+| RLS negative tests `supabase/tests/rls_test.sql` (30 checks) | Pass on Postgres 16 with a Supabase auth stub |
 | CI: format, analyze, Flutter tests, migration + RLS tests, Gitleaks | Written, not yet run on GitHub |
+| M02: profile editing (username, bio, private account) | Done, untested against a live project |
+| M02: fragrance detail with note pyramid; add to collection, wishlist, sampled | Done, untested against a live project |
+| M02: collection and wishlist lists, remove, show/hide on profile | Done, untested against a live project |
+| M02: private bottle details (price paid, remaining), preferences, data export, account deletion | Not done |
 | Live Supabase project, iOS/Android device build | Not done |
 
 Not in M01 by design: seller writes, payments, order mutations, moderation tools and role
@@ -24,9 +28,10 @@ posts/follows/likes are also still to do (M05).
 
 1. Create a **development** Supabase project (keep dev, staging and production separate).
 2. Apply the migration: `supabase db push`, or paste `supabase/migrations/0001_initial_schema.sql` into the SQL editor.
-3. `cp .env.example.json .env.json` and fill in the project URL and **publishable** key.
+3. Optional, dev only: run `supabase/seed.sql` to load six sample fragrances.
+4. `cp .env.example.json .env.json` and fill in the project URL and **publishable** key.
    Never put the service-role key in the app or the repo.
-4. `flutter run --dart-define-from-file=.env.json`
+5. `flutter run --dart-define-from-file=.env.json`
 
 ## Run the database tests locally
 

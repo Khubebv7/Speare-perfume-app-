@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'collection.dart';
+import 'profile.dart';
+
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -20,7 +23,7 @@ class _MainShellState extends State<MainShell> {
   ];
 
   static const _pages = <Widget>[
-    _Placeholder('Your collection, today\'s scent and recommendations will live here.'),
+    HomePage(),
     DiscoverPage(),
     _Placeholder('Shop is coming in M04. Checkout stays off until payment checks pass.'),
     _Placeholder('Community is coming in M05.'),
@@ -111,7 +114,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     final f = _results[i];
                     final brand = (f['brands'] as Map?)?['name'] ?? '';
                     final meta = [brand, f['family'], f['release_year']].where((x) => x != null && x != '').join(' · ');
-                    return ListTile(title: Text(f['name'] as String), subtitle: Text(meta));
+                    return ListTile(
+                      title: Text(f['name'] as String),
+                      subtitle: Text(meta),
+                      onTap: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => FragranceDetailPage(fragranceId: f['id'] as String))),
+                    );
                   },
                 ),
         ),
@@ -120,23 +128,32 @@ class _DiscoverPageState extends State<DiscoverPage> {
   }
 }
 
-class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        ListTile(leading: const Icon(Icons.email_outlined), title: Text(user?.email ?? '')),
-        const ListTile(
-          leading: Icon(Icons.lock_outline),
-          title: Text('Privacy, collection and wishlist'),
-          subtitle: Text('Coming in M02'),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.water_drop_outlined),
+            title: const Text('My collection'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openCollection(context, 'owned'),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.favorite_border),
+            title: const Text('Wishlist'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openCollection(context, 'wishlist'),
+          ),
         ),
         const SizedBox(height: 24),
-        OutlinedButton(onPressed: () => Supabase.instance.client.auth.signOut(), child: const Text('Sign out')),
+        const Text('Today\'s scent and recommendations arrive in later updates.', textAlign: TextAlign.center),
       ],
     );
   }
