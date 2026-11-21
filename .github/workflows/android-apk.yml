@@ -1,0 +1,39 @@
+name: Android test build
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Values come from repository variables (Settings > Secrets and variables > Actions > Variables),
+# pointing at the DEV Supabase project. Only the publishable key belongs here, never a secret key.
+env:
+  SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+  SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Check repository variables are set
+        run: test -n "$SUPABASE_URL" && test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "::error::Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY repository variables"; exit 1; }
+      - run: flutter pub get
+      # ponytail: signed with the debug key, fine for sideloading test builds; add a real upload key before Play Store.
+      - run: >
+          flutter build apk --release
+          --dart-define=SUPABASE_URL=$SUPABASE_URL
+          --dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speare-dev-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
