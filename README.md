@@ -12,13 +12,14 @@ Flutter (Android + iOS) on Supabase. The product brief is the
 | Discover: catalogue search by name (published fragrances only) | Done, untested against a live project |
 | Supabase schema `supabase/migrations/0001_initial_schema.sql` | Applies on Postgres 16 |
 | RLS on every table, default deny, no anon access | Done |
-| RLS negative tests `supabase/tests/rls_test.sql` (38 checks) | Pass on Postgres 16 with a Supabase auth stub |
+| RLS negative tests `supabase/tests/rls_test.sql` (44 checks) | Pass on Postgres 16 with a Supabase auth stub |
 | CI: format, analyze, Flutter tests, migration + RLS tests, Gitleaks | Written, not yet run on GitHub |
 | M02: profile editing (username, bio, private account) | Done, untested against a live project |
 | M02: fragrance detail with note pyramid; add to collection, wishlist, sampled | Done, untested against a live project |
 | M02: collection and wishlist lists, remove, show/hide on profile | Done, untested against a live project |
 | M02: private bottle details (price paid, remaining), preferences, data export, account deletion | Not done |
 | Stage 1: show-password, gold wordmark, profile pictures (private bucket, metadata stripped), fragrance photo slots, notification settings (`0002_profile_media_settings.sql`) | Done, RLS tests pass |
+| Stage 2: splash and gold spear icon, people search, public profiles (posts, showcased bottles, next buys), follow, feed (For you / Following), SOTD and reviews, likes, comments, report, block, hourly rate limits (`0003_social.sql`) | Done, RLS tests pass |
 | Live Supabase dev project, Android test build | Done |
 
 Not in M01 by design: seller writes, payments, order mutations, moderation tools and role

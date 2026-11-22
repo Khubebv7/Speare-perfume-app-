@@ -86,11 +86,20 @@ select pg_temp.check(pg_temp.denied($$update user_collections set user_id = '000
   'user_id column is not client-updatable');
 
 select pg_temp.as_user(:A);
+insert into user_collections (id, fragrance_id, status, is_showcase)
+  values ('40000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'wishlist', false);
 insert into user_collections (fragrance_id, status, is_showcase)
-  values ('20000000-0000-0000-0000-000000000001', 'wishlist', true);
+  values ('20000000-0000-0000-0000-000000000001', 'sampled', true);
 select pg_temp.as_user(:C);
 select pg_temp.check((select count(*) = 0 from user_collections where status = 'wishlist'),
-  'wishlist stays private even if flagged showcase');
+  'wishlist is private by default');
+select pg_temp.check((select count(*) = 0 from user_collections where status = 'sampled'),
+  'sampled stays private even if flagged showcase');
+select pg_temp.as_user(:A);
+update user_collections set is_showcase = true where id = '40000000-0000-0000-0000-000000000002';
+select pg_temp.as_user(:C);
+select pg_temp.check((select count(*) = 1 from user_collections where status = 'wishlist'),
+  'showcased wishlist item visible as a next buy');
 
 -- 3. Private profile content hidden from non-approved followers ----------------
 select pg_temp.as_user(:B);
@@ -172,6 +181,19 @@ select pg_temp.check((select count(*) = 0 from user_settings), 'C cannot read A'
 select pg_temp.check(pg_temp.denied($$update fragrances set image_url = 'https://x.test/a.jpg'$$), 'users cannot set catalogue images');
 set local role anon;
 select pg_temp.check(pg_temp.denied('select * from storage.objects'), 'anon cannot read avatars');
+reset role;
+
+-- 10. Reviews and rate limits (stage 2) ---------------------------------------------
+select pg_temp.as_user(:A);
+insert into social_posts (fragrance_id, caption, rating) values ('20000000-0000-0000-0000-000000000001', 'great', 5);
+select pg_temp.check(pg_temp.denied($$insert into social_posts (caption, rating) values ('no fragrance', 4)$$),
+  'a review must name a fragrance');
+select pg_temp.check(pg_temp.denied($$insert into social_posts (fragrance_id, rating)
+  values ('20000000-0000-0000-0000-000000000001', 6)$$), 'rating must be 1 to 5');
+select pg_temp.check(pg_temp.denied($q$do $d$ begin
+  for i in 1..30 loop insert into social_posts (caption) values ('spam'); end loop; end $d$$q$),
+  'posting is rate limited');
+select pg_temp.check((select count(*) = 1 from social_posts where author_id = auth.uid()), 'rate-limited batch rolled back');
 reset role;
 
 rollback;

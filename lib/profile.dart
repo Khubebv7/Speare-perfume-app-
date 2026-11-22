@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'collection.dart';
+import 'social.dart';
 
 final _db = Supabase.instance.client;
 
@@ -18,14 +18,16 @@ String? validateUsername(String? v) {
   return usernamePattern.hasMatch(value) ? null : '3 to 30 characters: lowercase letters, numbers and _';
 }
 
-void openCollection(BuildContext context, String status) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectionPage(status: status)));
-
 /// Avatars live in a private bucket, so we show them through short-lived signed URLs.
 class Avatar extends StatelessWidget {
   const Avatar({super.key, required this.path, this.radius = 24});
   final String? path;
   final double radius;
+
+  // One signed URL per path per app run, so a feed doesn't re-sign on every rebuild.
+  // ponytail: URLs last 1h; long sessions may show the fallback until restart. Refresh on expiry if that bites.
+  static final _urls = <String, Future<String>>{};
+  static void forget(String path) => _urls.remove(path);
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +37,13 @@ class Avatar extends StatelessWidget {
     );
     if (path == null) return fallback;
     return FutureBuilder(
-      future: _db.storage.from('avatars').createSignedUrl(path!, 3600),
+      future: _urls.putIfAbsent(
+        path!,
+        () => _db.storage.from('avatars').createSignedUrl(path!, 3600).catchError((Object e) {
+          _urls.remove(path); // don't cache failures
+          throw e;
+        }),
+      ),
       builder: (context, snap) =>
           snap.hasData ? CircleAvatar(radius: radius, backgroundImage: NetworkImage(snap.data!)) : fallback,
     );
@@ -129,6 +137,7 @@ class _ProfilePageState extends State<ProfilePage> {
             .uploadBinary(path, png, fileOptions: const FileOptions(contentType: 'image/png', upsert: true));
         await _db.from('profiles').update({'avatar_path': path}).eq('id', _db.auth.currentUser!.id);
         imageCache.clear(); // same path, new picture
+        Avatar.forget(path);
         _avatarPath = path;
         message = 'Profile picture updated';
       }
@@ -173,6 +182,10 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           const SizedBox(height: 12),
           Text(_db.auth.currentUser?.email ?? '', textAlign: TextAlign.center),
+          TextButton(
+            onPressed: () => openProfile(context, _db.auth.currentUser!.id),
+            child: const Text('View my public profile'),
+          ),
           const SizedBox(height: 16),
           TextFormField(
             controller: _username,

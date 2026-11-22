@@ -5,6 +5,7 @@ import 'collection.dart';
 import 'main.dart';
 import 'profile.dart';
 import 'settings.dart';
+import 'social.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
@@ -28,7 +29,7 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      const HomePage(),
+      const FeedPage(),
       const DiscoverPage(),
       const _Placeholder('Shop is coming in M04. Checkout stays off until payment checks pass.'),
       CollectionTab(key: ValueKey(_collectionVisits)),
@@ -112,7 +113,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final fragrances = Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
@@ -143,45 +144,19 @@ class _DiscoverPageState extends State<DiscoverPage> {
         ),
       ],
     );
-  }
-}
-
-/// Home. Stage 2 turns this into the feed of SOTD posts and reviews.
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('SCENT OF THE DAY', style: TextStyle(color: theme.colorScheme.primary, letterSpacing: 2)),
-                const SizedBox(height: 8),
-                Text('Your feed is almost here', style: theme.textTheme.titleLarge),
-                const SizedBox(height: 8),
-                const Text(
-                  'Soon you will see what people are wearing today, reviews, and posts from people you follow.',
-                ),
-              ],
-            ),
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          const TabBar(
+            tabs: [
+              Tab(text: 'Fragrances'),
+              Tab(text: 'People'),
+            ],
           ),
-        ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.favorite_border),
-            title: const Text('Wishlist'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => openCollection(context, 'wishlist'),
-          ),
-        ),
-      ],
+          Expanded(child: TabBarView(children: [fragrances, const PeopleSearch()])),
+        ],
+      ),
     );
   }
 }
