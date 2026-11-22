@@ -21,16 +21,69 @@ Future<void> main() async {
   runApp(const SpeareApp());
 }
 
+const ink = Color(0xFF0A0A0A);
+const panel = Color(0xFF161512);
+
 ThemeData speareTheme() => ThemeData(
   colorScheme: ColorScheme.fromSeed(
     seedColor: gold,
     brightness: Brightness.dark,
     primary: gold,
+    onPrimary: ink,
     surface: const Color(0xFF111111),
   ),
-  scaffoldBackgroundColor: const Color(0xFF0A0A0A),
-  appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0A0A0A), foregroundColor: gold, centerTitle: true),
+  scaffoldBackgroundColor: ink,
+  appBarTheme: const AppBarTheme(
+    backgroundColor: ink,
+    foregroundColor: gold,
+    centerTitle: true,
+    surfaceTintColor: Colors.transparent,
+    titleTextStyle: TextStyle(color: gold, fontSize: 16, letterSpacing: 4, fontWeight: FontWeight.w500),
+  ),
+  cardTheme: CardThemeData(
+    color: panel,
+    elevation: 0,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: gold.withValues(alpha: 0.15)),
+    ),
+  ),
+  navigationBarTheme: NavigationBarThemeData(
+    backgroundColor: ink,
+    indicatorColor: gold.withValues(alpha: 0.18),
+    labelTextStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 11, letterSpacing: 0.5)),
+  ),
+  inputDecorationTheme: InputDecorationTheme(
+    filled: true,
+    fillColor: panel,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: gold),
+    ),
+  ),
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(48),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  ),
 );
+
+/// Gold SPEARE wordmark. ponytail: text-based until the owner supplies a logo file.
+class Wordmark extends StatelessWidget {
+  const Wordmark({super.key, this.size = 20});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFE9D38C), gold, Color(0xFF8C6E24)]).createShader(r),
+    child: Text(
+      'SPEARE',
+      style: TextStyle(fontSize: size, letterSpacing: size / 3, fontWeight: FontWeight.w300, color: Colors.white),
+    ),
+  );
+}
 
 class SpeareApp extends StatelessWidget {
   const SpeareApp({super.key});

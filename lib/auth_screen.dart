@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'main.dart';
+
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
 
@@ -13,6 +15,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   bool _signUp = false;
   bool _busy = false;
+  bool _showPassword = false;
   String? _message;
 
   Future<void> _submit() async {
@@ -45,7 +48,6 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final gold = Theme.of(context).colorScheme.primary;
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -56,11 +58,7 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'SPEARE',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 40, letterSpacing: 10, color: gold),
-                  ),
+                  const Center(child: Wordmark(size: 40)),
                   const SizedBox(height: 8),
                   const Text('Discover. Collect. Share.', textAlign: TextAlign.center),
                   const SizedBox(height: 40),
@@ -73,8 +71,15 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _password,
-                    decoration: const InputDecoration(labelText: 'Password'),
-                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      suffixIcon: IconButton(
+                        tooltip: _showPassword ? 'Hide password' : 'Show password',
+                        icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                        onPressed: () => setState(() => _showPassword = !_showPassword),
+                      ),
+                    ),
+                    obscureText: !_showPassword,
                     autofillHints: [_signUp ? AutofillHints.newPassword : AutofillHints.password],
                     onSubmitted: (_) => _submit(),
                   ),
