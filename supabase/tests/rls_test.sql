@@ -85,6 +85,13 @@ select pg_temp.check((select count(*) = 0 from collection_private_details), 'sho
 select pg_temp.check(pg_temp.denied($$update user_collections set user_id = '00000000-0000-0000-0000-00000000000c'$$),
   'user_id column is not client-updatable');
 
+select pg_temp.as_user(:A);
+insert into user_collections (fragrance_id, status, is_showcase)
+  values ('20000000-0000-0000-0000-000000000001', 'wishlist', true);
+select pg_temp.as_user(:C);
+select pg_temp.check((select count(*) = 0 from user_collections where status = 'wishlist'),
+  'wishlist stays private even if flagged showcase');
+
 -- 3. Private profile content hidden from non-approved followers ----------------
 select pg_temp.as_user(:B);
 insert into social_posts (caption) values ('bob private post');
