@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,6 +21,37 @@ String? validateUsername(String? v) {
 void openCollection(BuildContext context, String status) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectionPage(status: status)));
 
+/// Avatars live in a private bucket, so we show them through short-lived signed URLs.
+class Avatar extends StatelessWidget {
+  const Avatar({super.key, required this.path, this.radius = 24});
+  final String? path;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = CircleAvatar(
+      radius: radius,
+      child: Icon(Icons.person, size: radius),
+    );
+    if (path == null) return fallback;
+    return FutureBuilder(
+      future: _db.storage.from('avatars').createSignedUrl(path!, 3600),
+      builder: (context, snap) =>
+          snap.hasData ? CircleAvatar(radius: radius, backgroundImage: NetworkImage(snap.data!)) : fallback,
+    );
+  }
+}
+
+/// Re-encodes to a 512px PNG so camera metadata (GPS, device) never leaves the phone.
+Future<Uint8List?> _pickAvatarPng() async {
+  final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1024, maxHeight: 1024);
+  if (file == null) return null;
+  final codec = await ui.instantiateImageCodec(await file.readAsBytes(), targetWidth: 512);
+  final frame = await codec.getNextFrame();
+  final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+  return png?.buffer.asUint8List();
+}
+
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
 
@@ -30,6 +65,8 @@ class _ProfilePageState extends State<ProfilePage> {
   final _displayName = TextEditingController();
   final _bio = TextEditingController();
   bool _private = false;
+  String? _avatarPath;
+  bool _uploading = false;
   bool _loading = true;
   bool _saving = false;
 
@@ -43,13 +80,14 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final p = await _db
           .from('profiles')
-          .select('username, display_name, bio, visibility')
+          .select('username, display_name, bio, visibility, avatar_path')
           .eq('id', _db.auth.currentUser!.id)
           .single();
       _username.text = p['username'] ?? '';
       _displayName.text = p['display_name'] ?? '';
       _bio.text = p['bio'] ?? '';
       _private = p['visibility'] == 'private';
+      _avatarPath = p['avatar_path'];
     } catch (_) {
       // leave fields empty; saving will surface any real problem
     }
@@ -79,6 +117,29 @@ class _ProfilePageState extends State<ProfilePage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _changeAvatar() async {
+    setState(() => _uploading = true);
+    String? message;
+    try {
+      final png = await _pickAvatarPng();
+      if (png != null) {
+        final path = '${_db.auth.currentUser!.id}/avatar.png';
+        await _db.storage
+            .from('avatars')
+            .uploadBinary(path, png, fileOptions: const FileOptions(contentType: 'image/png', upsert: true));
+        await _db.from('profiles').update({'avatar_path': path}).eq('id', _db.auth.currentUser!.id);
+        imageCache.clear(); // same path, new picture
+        _avatarPath = path;
+        message = 'Profile picture updated';
+      }
+    } catch (_) {
+      message = 'Could not upload that picture (images up to 2 MB).';
+    }
+    if (!mounted) return;
+    setState(() => _uploading = false);
+    if (message != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   void dispose() {
     _username.dispose();
@@ -95,6 +156,22 @@ class _ProfilePageState extends State<ProfilePage> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Center(
+            child: Stack(
+              alignment: Alignment.bottomRight,
+              children: [
+                Avatar(key: ValueKey(_avatarPath), path: _avatarPath, radius: 48),
+                IconButton.filled(
+                  tooltip: 'Change profile picture',
+                  onPressed: _uploading ? null : _changeAvatar,
+                  icon: _uploading
+                      ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.photo_camera_outlined, size: 18),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
           Text(_db.auth.currentUser?.email ?? '', textAlign: TextAlign.center),
           const SizedBox(height: 16),
           TextFormField(
@@ -122,16 +199,6 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           const SizedBox(height: 8),
           FilledButton(onPressed: _saving ? null : _save, child: const Text('Save profile')),
-          const Divider(height: 40),
-          for (final s in statusLabels.entries)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(s.value),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => openCollection(context, s.key),
-            ),
-          const SizedBox(height: 24),
-          OutlinedButton(onPressed: () => _db.auth.signOut(), child: const Text('Sign out')),
         ],
       ),
     );

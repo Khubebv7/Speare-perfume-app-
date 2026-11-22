@@ -12,6 +12,46 @@ const statusLabels = {
 
 String brandOf(Map f) => (f['brands'] as Map?)?['name'] as String? ?? '';
 
+/// Curated catalogue photo, or a dark-gold placeholder with the fragrance initial.
+class FragranceImage extends StatelessWidget {
+  const FragranceImage({super.key, required this.fragrance, this.size = 56});
+  final Map fragrance;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = fragrance['image_url'] as String?;
+    final name = fragrance['name'] as String? ?? '?';
+    final placeholder = Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2A2418), Color(0xFF0E0D0B)],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        name.characters.first.toUpperCase(),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          fontSize: size * 0.4,
+          fontWeight: FontWeight.w300,
+        ),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size / 6),
+      child: SizedBox.square(
+        dimension: size,
+        child: url == null
+            ? placeholder
+            : Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder),
+      ),
+    );
+  }
+}
+
 void _toast(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
@@ -28,7 +68,7 @@ class _FragranceDetailPageState extends State<FragranceDetailPage> {
   late final Future<Map<String, dynamic>> _fragrance = _db
       .from('fragrances')
       .select(
-        'id, name, family, release_year, description, perfumers, brands(name), '
+        'id, name, family, release_year, description, perfumers, image_url, brands(name), '
         'fragrance_note_links(position, fragrance_notes(name))',
       )
       .eq('id', widget.fragranceId)
@@ -63,6 +103,8 @@ class _FragranceDetailPageState extends State<FragranceDetailPage> {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              Center(child: FragranceImage(fragrance: f, size: 220)),
+              const SizedBox(height: 24),
               Text(brandOf(f).toUpperCase(), style: TextStyle(color: theme.colorScheme.primary, letterSpacing: 2)),
               const SizedBox(height: 4),
               Text(f['name'] as String, style: theme.textTheme.headlineMedium),
@@ -104,27 +146,65 @@ class _FragranceDetailPageState extends State<FragranceDetailPage> {
   }
 }
 
-/// The signed-in user's own items for one status (collection, wishlist, ...).
-class CollectionPage extends StatefulWidget {
+/// A pushed page for one status (used from Profile).
+class CollectionPage extends StatelessWidget {
   const CollectionPage({super.key, required this.status});
   final String status;
 
   @override
-  State<CollectionPage> createState() => _CollectionPageState();
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(statusLabels[status]!.toUpperCase())),
+    body: CollectionList(status: status),
+  );
 }
 
-class _CollectionPageState extends State<CollectionPage> {
+/// The Collection tab: one list per status.
+class CollectionTab extends StatelessWidget {
+  const CollectionTab({super.key});
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+    length: statusLabels.length,
+    child: Column(
+      children: [
+        TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [for (final l in statusLabels.values) Tab(text: l)],
+        ),
+        Expanded(
+          child: TabBarView(children: [for (final s in statusLabels.keys) CollectionList(status: s)]),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The signed-in user's own items for one status (collection, wishlist, ...).
+class CollectionList extends StatefulWidget {
+  const CollectionList({super.key, required this.status});
+  final String status;
+
+  @override
+  State<CollectionList> createState() => _CollectionListState();
+}
+
+class _CollectionListState extends State<CollectionList> {
   late Future<List<Map<String, dynamic>>> _items = _load();
 
   // RLS also returns other people's showcase items, so always filter to our own rows.
   Future<List<Map<String, dynamic>>> _load() => _db
       .from('user_collections')
-      .select('id, is_showcase, fragrances(id, name, brands(name))')
+      .select('id, is_showcase, fragrances(id, name, image_url, brands(name))')
       .eq('user_id', _db.auth.currentUser!.id)
       .eq('status', widget.status)
       .order('created_at', ascending: false);
 
-  void _reload() => setState(() => _items = _load());
+  Future<void> _reload() async {
+    final next = _load();
+    setState(() => _items = next);
+    await next.catchError((_) => <Map<String, dynamic>>[]);
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     try {
@@ -138,16 +218,23 @@ class _CollectionPageState extends State<CollectionPage> {
   @override
   Widget build(BuildContext context) {
     final owned = widget.status == 'owned';
-    return Scaffold(
-      appBar: AppBar(title: Text(statusLabels[widget.status]!.toUpperCase())),
-      body: FutureBuilder(
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: FutureBuilder(
         future: _items,
         builder: (context, snap) {
           if (snap.hasError) return const Center(child: Text('Could not load.'));
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final items = snap.data!;
           if (items.isEmpty) {
-            return const Center(child: Text('Nothing here yet. Find fragrances in Discover.'));
+            return ListView(
+              children: const [
+                Padding(
+                  padding: EdgeInsets.all(48),
+                  child: Text('Nothing here yet. Find fragrances in Discover.', textAlign: TextAlign.center),
+                ),
+              ],
+            );
           }
           return ListView.builder(
             itemCount: items.length,
@@ -155,11 +242,14 @@ class _CollectionPageState extends State<CollectionPage> {
               final item = items[i];
               final f = item['fragrances'] as Map;
               return ListTile(
+                leading: FragranceImage(fragrance: f, size: 48),
                 title: Text(f['name'] as String),
                 subtitle: Text(brandOf(f)),
-                onTap: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => FragranceDetailPage(fragranceId: f['id'] as String))),
+                onTap: () async {
+                  await Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => FragranceDetailPage(fragranceId: f['id'] as String)));
+                  _reload();
+                },
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

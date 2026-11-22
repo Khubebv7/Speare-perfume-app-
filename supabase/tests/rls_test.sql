@@ -155,5 +155,24 @@ update profiles set display_name = 'hacked' where id = :C::uuid;
 reset role;
 select pg_temp.check((select display_name is null from profiles where id = :C::uuid), 'A cannot edit C''s profile');
 
+-- 9. Avatars and settings (stage 1) ------------------------------------------------
+select pg_temp.as_user(:A);
+insert into storage.objects (bucket_id, name) values ('avatars', '00000000-0000-0000-0000-00000000000a/avatar.jpg');
+select pg_temp.check(pg_temp.denied($$insert into storage.objects (bucket_id, name)
+  values ('avatars', '00000000-0000-0000-0000-00000000000b/avatar.jpg')$$), 'A cannot upload into B''s avatar folder');
+update profiles set avatar_path = '00000000-0000-0000-0000-00000000000a/avatar.jpg' where id = :A::uuid;
+select pg_temp.check(pg_temp.denied($$update profiles set avatar_path = '00000000-0000-0000-0000-00000000000b/avatar.jpg'
+  where id = '00000000-0000-0000-0000-00000000000a'$$), 'avatar path must be in own folder');
+insert into user_settings (notify_likes) values (false);
+select pg_temp.as_user(:C);
+select pg_temp.check((select count(*) = 1 from storage.objects where bucket_id = 'avatars'), 'signed-in users can view avatars');
+delete from storage.objects where name like '00000000-0000-0000-0000-00000000000a/%';
+select pg_temp.check((select count(*) = 1 from storage.objects), 'C cannot delete A''s avatar');
+select pg_temp.check((select count(*) = 0 from user_settings), 'C cannot read A''s settings');
+select pg_temp.check(pg_temp.denied($$update fragrances set image_url = 'https://x.test/a.jpg'$$), 'users cannot set catalogue images');
+set local role anon;
+select pg_temp.check(pg_temp.denied('select * from storage.objects'), 'anon cannot read avatars');
+reset role;
+
 rollback;
 \echo 'All RLS tests passed.'
