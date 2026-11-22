@@ -9,6 +9,13 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    // Release lint crashes inside AGP's own parser on image_picker_android's Java sources
+    // (NoSuchMethodError in JavaDocParser, "a bug in lint"). Dart code is still checked by `flutter analyze` in CI.
+    // ponytail: re-enable when Flutter's bundled AGP ships a fixed lint.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
