@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # publish the test APK as the "dev-latest" pre-release
 
 # Values come from repository variables (Settings > Secrets and variables > Actions > Variables),
 # pointing at the DEV Supabase project. Only the publishable key belongs here, never a secret key.
@@ -37,3 +37,14 @@ jobs:
           name: speare-dev-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+      # A pre-release gives a plain download link that works on a phone (artifacts are hidden on mobile GitHub).
+      - name: Publish dev-latest pre-release
+        if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk speare-dev.apk
+          gh release delete dev-latest --yes --cleanup-tag || true
+          gh release create dev-latest speare-dev.apk --prerelease --target "$GITHUB_SHA" \
+            --title "SPEARE dev build" \
+            --notes "Test build against the DEV Supabase project, from ${GITHUB_SHA::7}. Not for production."
