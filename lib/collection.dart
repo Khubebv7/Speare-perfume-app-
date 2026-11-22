@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'social.dart';
+
 final _db = Supabase.instance.client;
 
 const statusLabels = {
@@ -138,6 +140,12 @@ class _FragranceDetailPageState extends State<FragranceDetailPage> {
                 label: const Text('Add to wishlist'),
               ),
               TextButton(onPressed: () => _add('sampled'), child: const Text('I\'ve sampled this')),
+              TextButton.icon(
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => ComposePostPage(fragrance: Map<String, dynamic>.from(f)))),
+                icon: const Icon(Icons.star_border),
+                label: const Text('Review or wear today'),
+              ),
             ],
           );
         },
@@ -217,7 +225,9 @@ class _CollectionListState extends State<CollectionList> {
 
   @override
   Widget build(BuildContext context) {
-    final owned = widget.status == 'owned';
+    // Owned bottles show on your profile; wishlist items show as "next buys".
+    final shareable = widget.status == 'owned' || widget.status == 'wishlist';
+    final shownLabel = widget.status == 'owned' ? 'Shown on your profile' : 'Shown as a next buy';
     return RefreshIndicator(
       onRefresh: _reload,
       child: FutureBuilder(
@@ -253,9 +263,9 @@ class _CollectionListState extends State<CollectionList> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (owned)
+                    if (shareable)
                       IconButton(
-                        tooltip: item['is_showcase'] == true ? 'Shown on your profile' : 'Hidden from your profile',
+                        tooltip: item['is_showcase'] == true ? shownLabel : 'Private',
                         icon: Icon(item['is_showcase'] == true ? Icons.visibility : Icons.visibility_off_outlined),
                         onPressed: () => _run(
                           () => _db

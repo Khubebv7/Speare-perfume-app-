@@ -85,24 +85,73 @@ class Wordmark extends StatelessWidget {
   );
 }
 
-class SpeareApp extends StatelessWidget {
+class SpeareApp extends StatefulWidget {
   const SpeareApp({super.key});
+
+  @override
+  State<SpeareApp> createState() => _SpeareAppState();
+}
+
+class _SpeareAppState extends State<SpeareApp> {
+  bool _splash = true;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _splash = false);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'SPEARE',
       theme: speareTheme(),
-      home: StreamBuilder<AuthState>(
-        stream: Supabase.instance.client.auth.onAuthStateChange,
-        builder: (context, _) {
-          // Account required: no guest mode.
-          final signedIn = Supabase.instance.client.auth.currentSession != null;
-          return signedIn ? const MainShell() : const AuthScreen();
-        },
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 500),
+        child: _splash
+            ? const SplashScreen()
+            : StreamBuilder<AuthState>(
+                stream: Supabase.instance.client.auth.onAuthStateChange,
+                builder: (context, _) {
+                  // Account required: no guest mode.
+                  final signedIn = Supabase.instance.client.auth.currentSession != null;
+                  return signedIn ? const MainShell() : const AuthScreen();
+                },
+              ),
       ),
     );
   }
+}
+
+/// Picks up where the native splash (same mark, same background) leaves off.
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/logo.png', width: 160, height: 160),
+            const SizedBox(height: 24),
+            Opacity(
+              opacity: t,
+              child: Transform.translate(offset: Offset(0, 12 * (1 - t)), child: const Wordmark(size: 28)),
+            ),
+            const SizedBox(height: 8),
+            Opacity(opacity: t, child: const Text('Discover. Collect. Share.')),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _MissingConfig extends StatelessWidget {
